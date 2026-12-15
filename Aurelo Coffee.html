@@ -1,0 +1,862 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Aurelo Coffee</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Gloock&family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<style>
+:root{
+  /* Layout: a fixed WebGL stage sits behind four scroll chapters. The camera descends from the jar to the pile of beans to the cup, and the copy swaps sides each chapter so the object always has room. */
+  --ink:#140c09;
+  --ink-2:#1f130e;
+  --bone:#efe6d8;
+  --bone-dim:#b7a995;
+  --copper:#e08a47;
+  --sage:#8fae96;
+  --line:rgba(239,230,216,.18);
+  --f-display:'Gloock','Georgia',serif;
+  --f-body:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-mono:'DM Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background-color:var(--ink);
+  background-image:linear-gradient(180deg,#1c110c 0%,#130b08 45%,#0c110e 100%);
+  color:var(--bone);
+  font:400 1rem/1.6 var(--f-body);
+  overflow-x:hidden;
+}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none}
+main{position:relative;z-index:1}
+
+/* Header and chapter dots */
+.top{
+  position:fixed;top:0;left:0;right:0;z-index:5;
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  padding:calc(env(safe-area-inset-top,0px) + 14px) clamp(16px,5vw,72px) 14px;
+  background:linear-gradient(180deg,rgba(20,12,9,.8),rgba(20,12,9,0));
+}
+.mark{font:400 1.45rem/1 var(--f-display);color:var(--bone);text-decoration:none;letter-spacing:.01em}
+.mark b{color:var(--copper);font-weight:400}
+.top nav{display:flex;gap:clamp(.9rem,3vw,2rem)}
+.top nav a{
+  font:500 .72rem/1 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;
+  color:var(--bone-dim);text-decoration:none;padding:.55rem 0;border-bottom:1px solid transparent;
+}
+.top nav a:hover,.top nav a.on{color:var(--bone);border-bottom-color:var(--copper)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--copper);outline-offset:3px}
+
+/* Chapters */
+.chap{
+  min-height:100vh;
+  display:flex;align-items:center;
+  padding-inline:clamp(16px,5vw,72px);
+  padding-block:6.5rem 4rem;
+  position:relative;
+}
+.chap.left{justify-content:flex-start}
+.chap.right{justify-content:flex-end}
+.panel{width:min(100%,31rem);min-width:0;text-shadow:0 1px 22px rgba(20,12,9,.85)}
+.eyebrow{
+  margin:0 0 1.1rem;font:500 .72rem/1.4 var(--f-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--copper);
+}
+h1,h2{font-family:var(--f-display);font-weight:400;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h1{font-size:clamp(2.7rem,8.2vw,6.3rem);line-height:.98}
+h2{font-size:clamp(2.1rem,5vw,3.7rem);line-height:1.04}
+.dot{color:var(--copper)}
+.lede{margin:1.4rem 0 0;color:var(--bone);font-size:clamp(1rem,1.5vw,1.14rem);max-width:30rem;opacity:.92}
+.chips{list-style:none;margin:1.6rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.chips li{
+  font:500 .72rem/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;
+  padding:.55rem .75rem;border:1px solid var(--line);color:var(--bone-dim);
+}
+.cue{
+  position:absolute;left:clamp(16px,5vw,72px);bottom:1.6rem;display:flex;align-items:center;gap:.8rem;
+  font:500 .7rem/1 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--bone-dim);
+}
+.cue i{display:block;width:3.4rem;height:1px;background:var(--bone-dim);transform-origin:left;animation:cue 2.4s ease-in-out infinite}
+@keyframes cue{0%{transform:scaleX(.15);opacity:.4}60%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:.2}}
+
+/* Roast chapter */
+.roasts{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.6rem 0 0;padding:0;border:0}
+.roasts button{
+  appearance:none;cursor:pointer;
+  font:500 .78rem/1 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;
+  padding:.85rem 1.1rem;background:rgba(20,12,9,.55);color:var(--bone);border:1px solid var(--line);
+  transition:background .2s,color .2s,border-color .2s;
+}
+.roasts button:hover{border-color:var(--bone-dim)}
+.roasts button[aria-pressed="true"]{background:var(--copper);color:var(--ink);border-color:var(--copper)}
+.specs{margin:1.6rem 0 0;display:grid;grid-template-columns:auto 1fr;column-gap:1.4rem;row-gap:.7rem;border-top:1px solid var(--line);padding-top:1.1rem}
+.specs dt{font:500 .7rem/1.7 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--bone-dim)}
+.specs dd{margin:0;font-variant-numeric:tabular-nums;min-width:0}
+.origin{margin:1.2rem 0 0;font:400 .8rem/1.6 var(--f-mono);color:var(--bone-dim)}
+
+/* Pour chapter */
+.pour{min-height:195vh;align-items:flex-start}
+.pour .panel{position:sticky;top:19vh}
+.readout{
+  margin:1.5rem 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  border:1px solid var(--line);background:rgba(20,12,9,.6);
+}
+.readout div{padding:.85rem .9rem;border-right:1px solid var(--line);min-width:0}
+.readout div:last-child{border-right:0}
+.readout span{display:block;font:500 .64rem/1.4 var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--bone-dim)}
+.readout output{display:block;margin-top:.3rem;font:500 1.35rem/1.2 var(--f-mono);font-variant-numeric:tabular-nums;color:var(--bone)}
+.readout small{font-size:.7rem;color:var(--bone-dim);font-weight:400}
+.steps{list-style:none;margin:1.4rem 0 0;padding:0;display:grid;gap:.55rem}
+.steps li{display:grid;grid-template-columns:3.6rem 1fr;gap:.8rem;align-items:baseline;opacity:.45;transition:opacity .3s}
+.steps li.on{opacity:1}
+.steps time{font:500 .8rem/1.5 var(--f-mono);color:var(--copper);font-variant-numeric:tabular-nums}
+.steps span{min-width:0}
+.note{margin:1.2rem 0 0;font:400 .8rem/1.6 var(--f-mono);color:var(--bone-dim)}
+
+/* Reserve chapter */
+form.reserve{margin:1.8rem 0 0;display:flex;flex-wrap:wrap;gap:.5rem}
+form.reserve input{
+  flex:1 1 13rem;min-width:0;padding:.95rem 1rem;font:400 1rem/1.2 var(--f-body);
+  background:rgba(20,12,9,.65);color:var(--bone);border:1px solid var(--line);border-radius:0;
+}
+form.reserve input::placeholder{color:var(--bone-dim)}
+form.reserve button{
+  appearance:none;cursor:pointer;padding:.95rem 1.3rem;
+  font:500 .78rem/1.2 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;
+  background:var(--copper);color:var(--ink);border:1px solid var(--copper);border-radius:0;
+}
+form.reserve button:hover{background:var(--bone);border-color:var(--bone)}
+#msg{min-height:1.6rem;margin:.8rem 0 0;font:400 .85rem/1.6 var(--f-mono);color:var(--sage)}
+.fine{margin:2.2rem 0 0;padding-top:1rem;border-top:1px solid var(--line);font-size:.8rem;color:var(--bone-dim);line-height:1.6}
+
+/* Chapter dots */
+.dots{position:fixed;right:clamp(10px,2vw,28px);top:50%;transform:translateY(-50%);z-index:5;display:flex;flex-direction:column;gap:.55rem}
+.dots button{appearance:none;width:10px;height:10px;padding:0;border-radius:50%;border:1px solid var(--bone-dim);background:transparent;cursor:pointer}
+.dots button.on{background:var(--copper);border-color:var(--copper)}
+
+/* No-WebGL fallback */
+.no3d .panel{background:rgba(20,12,9,.88);padding:1.4rem;border:1px solid var(--line)}
+.no3d .dots{display:none}
+
+@media (max-width:760px){
+  .chap{align-items:flex-end;padding-block:6rem 2.2rem}
+  .panel{background:linear-gradient(0deg,rgba(20,12,9,.94) 62%,rgba(20,12,9,0));padding:3rem 0 0;margin-inline:-16px;width:calc(100% + 32px);padding-inline:16px}
+  .pour{align-items:flex-start}
+  .pour .panel{top:44vh;padding-top:2rem}
+  .chap.right .panel,.chap.left .panel{margin-left:-16px}
+  .dots{display:none}
+  .top nav a:first-child{display:none}
+  .cue{display:none}
+  .specs{row-gap:.45rem}
+  .lede{margin-top:1rem}
+  .chips{margin-top:1.1rem}
+  h1{font-size:clamp(2.4rem,11vw,3.4rem)}
+  h2{font-size:clamp(1.9rem,8vw,2.5rem)}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .cue i{animation:none}
+}
+</style>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<header class="top">
+  <a class="mark" href="#top" data-go="top">Aurelo<b>.</b></a>
+  <nav aria-label="Sections">
+    <a href="#roast" data-go="roast">Roast</a>
+    <a href="#pour" data-go="pour">Pour</a>
+    <a href="#reserve" data-go="reserve">Reserve</a>
+  </nav>
+</header>
+
+<main>
+  <section id="top" class="chap left">
+    <div class="panel">
+      <p class="eyebrow">Concept site · fictional brand</p>
+      <h1>Slow roast.<br>Steady pour<span class="dot">.</span></h1>
+      <p class="lede">Small-lot Arabica from the Western Ghats, roasted in 12 kg batches and sealed within a day. Scroll to watch the bag open, the beans fall and the cup fill.</p>
+      <ul class="chips">
+        <li>250 g whole bean</li>
+        <li>Washed Arabica</li>
+        <li>1,450 m</li>
+      </ul>
+    </div>
+    <div class="cue" aria-hidden="true"><span>Scroll</span><i></i></div>
+  </section>
+
+  <section id="roast" class="chap right">
+    <div class="panel">
+      <p class="eyebrow">The roast</p>
+      <h2>One lot, three roast profiles.</h2>
+      <p class="lede">Choose a roast and the beans on screen change colour with it. Drop temperature and development time are what separate them in the cup.</p>
+      <div class="roasts" role="group" aria-label="Roast level">
+        <button type="button" data-roast="light" aria-pressed="false">Light</button>
+        <button type="button" data-roast="medium" aria-pressed="true">Medium</button>
+        <button type="button" data-roast="dark" aria-pressed="false">Dark</button>
+      </div>
+      <dl class="specs" aria-live="polite">
+        <dt>Drop temp</dt><dd id="s-drop">211 °C</dd>
+        <dt>Roast time</dt><dd id="s-time">10 min 20 s</dd>
+        <dt>Development</dt><dd id="s-dev">18 %</dd>
+        <dt>In the cup</dt><dd id="s-notes">Cocoa, brown sugar, red apple</dd>
+      </dl>
+      <p class="origin">Chikmagalur, Karnataka · washed Arabica · 1,450 m</p>
+    </div>
+  </section>
+
+  <section id="pour" class="chap left pour">
+    <div class="panel">
+      <p class="eyebrow">The pour</p>
+      <h2>92 °C. 288 g. Two minutes forty-five.</h2>
+      <div class="readout" aria-live="off">
+        <div><span>Water</span><output id="r-water">0 <small>/ 288 g</small></output></div>
+        <div><span>Time</span><output id="r-time">0:00</output></div>
+        <div><span>Temp</span><output id="r-temp">92 <small>°C</small></output></div>
+      </div>
+      <ol class="steps" id="steps">
+        <li data-at="0"><time>0:00</time><span>Bloom with 40 g and let the grounds swell.</span></li>
+        <li data-at="0.18"><time>0:30</time><span>Pour in slow circles up to 180 g.</span></li>
+        <li data-at="0.45"><time>1:15</time><span>Pour the rest, stopping at 288 g.</span></li>
+        <li data-at="0.98"><time>2:45</time><span>Drawdown finishes. Swirl and serve.</span></li>
+      </ol>
+      <p class="note">18 g coffee to 288 g water, a 1:16 ratio.</p>
+    </div>
+  </section>
+
+  <section id="reserve" class="chap right">
+    <div class="panel">
+      <p class="eyebrow">Reserve</p>
+      <h2>A fresh bag, every fortnight.</h2>
+      <p class="lede">Roasted on Monday, at your door by Thursday. Pause or skip whenever you like.</p>
+      <form class="reserve" id="form" novalidate>
+        <label for="email" hidden>Email address</label>
+        <input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
+        <button type="submit">Reserve a bag</button>
+      </form>
+      <p id="msg" role="status"></p>
+      <p class="fine">Aurelo is a made-up brand for this 3D concept. It is not connected to any real coffee company, and nothing on this page is sold or sent.</p>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+var doc=document;
+var reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function $(s){return doc.querySelector(s)}
+function $$(s){return Array.prototype.slice.call(doc.querySelectorAll(s))}
+function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
+function sstep(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
+function mix(a,b,t){return a+(b-a)*t}
+
+/* ---------- Roast data and page UI (works without WebGL) ---------- */
+var ROASTS={
+  light:{drop:'202 °C',time:'8 min 50 s',dev:'14 %',notes:'Jasmine, stone fruit, black tea',bean:0xb47a49,coffee:0xf0cfae},
+  medium:{drop:'211 °C',time:'10 min 20 s',dev:'18 %',notes:'Cocoa, brown sugar, red apple',bean:0x7a4727,coffee:0xdcb48e},
+  dark:{drop:'224 °C',time:'11 min 45 s',dev:'24 %',notes:'Dark chocolate, toasted hazelnut, molasses',bean:0x3d2412,coffee:0xa88160}
+};
+var roastKey='medium';
+var roastListeners=[];
+function setRoast(key){
+  roastKey=key;
+  var r=ROASTS[key];
+  $('#s-drop').textContent=r.drop;
+  $('#s-time').textContent=r.time;
+  $('#s-dev').textContent=r.dev;
+  $('#s-notes').textContent=r.notes;
+  $$('.roasts button').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-roast')===key))});
+  roastListeners.forEach(function(f){f(r)});
+}
+$$('.roasts button').forEach(function(b){b.addEventListener('click',function(){setRoast(b.getAttribute('data-roast'))})});
+
+var sections={top:$('#top'),roast:$('#roast'),pour:$('#pour'),reserve:$('#reserve')};
+function go(id){
+  var el=sections[id]; if(!el) return;
+  var y=el.getBoundingClientRect().top+window.pageYOffset;
+  if(id==='pour') y+=el.offsetHeight*0.3;
+  else if(id!=='top') y-=0;
+  window.scrollTo({top:y,behavior:reduced?'auto':'smooth'});
+}
+$$('[data-go]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();go(a.getAttribute('data-go'))})});
+
+$('#form').addEventListener('submit',function(e){
+  e.preventDefault();
+  var v=$('#email').value.trim();
+  var ok=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
+  $('#msg').textContent=ok?'Reserved in this demo only. Nothing was sent or saved.':'Enter an email address like name@example.com.';
+});
+
+/* Scroll anchors, measured from the layout */
+var A=[0,1,2,3,4];
+function measure(){
+  var sy=window.pageYOffset;
+  function box(el){var r=el.getBoundingClientRect();return{top:r.top+sy,h:r.height}}
+  var h0=box(sections.top),h1=box(sections.roast),h2=box(sections.pour),h3=box(sections.reserve);
+  var docH=doc.documentElement.scrollHeight;
+  A=[h0.top+h0.h*0.5,h1.top+h1.h*0.5,h2.top+h2.h*0.22,h2.top+h2.h*0.84,Math.min(h3.top+h3.h*0.5,docH-window.innerHeight/2)];
+  for(var i=1;i<A.length;i++){if(A[i]<=A[i-1]) A[i]=A[i-1]+1}
+}
+
+/* Readouts and step highlighting */
+var lastPourKey=-1;
+function updatePourUI(p){
+  var key=Math.round(p*288);
+  if(key===lastPourKey) return;
+  lastPourKey=key;
+  $('#r-water').innerHTML=key+' <small>/ 288 g</small>';
+  var s=Math.round(165*p),m=Math.floor(s/60),ss=s%60;
+  $('#r-time').textContent=m+':'+(ss<10?'0':'')+ss;
+  $$('#steps li').forEach(function(li){li.classList.toggle('on',p>=parseFloat(li.getAttribute('data-at'))-0.001&&p>0.0)});
+  if(p===0){$$('#steps li').forEach(function(li,i){li.classList.toggle('on',i===0)})}
+}
+updatePourUI(0);
+
+var dotBtns=$$('.dots button'),navLinks=$$('.top nav a');
+var ids=['top','roast','pour','reserve'];
+function updateActive(cy){
+  var idx=0;
+  ids.forEach(function(id,i){var el=sections[id];var t=el.getBoundingClientRect().top+window.pageYOffset;if(cy>=t) idx=i});
+  dotBtns.forEach(function(b,i){b.classList.toggle('on',i===idx)});
+  navLinks.forEach(function(a){a.classList.toggle('on',a.getAttribute('data-go')===ids[idx])});
+}
+
+/* ---------- WebGL scene ---------- */
+if(!window.THREE){doc.body.classList.add('no3d');return}
+var THREE=window.THREE;
+var canvas=$('#gl'),renderer;
+try{
+  renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true,alpha:true,powerPreference:'high-performance'});
+}catch(err){doc.body.classList.add('no3d');return}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.12;
+renderer.setClearColor(0x000000,0);
+renderer.localClippingEnabled=true;
+
+var scene=new THREE.Scene();
+var FOV=38;
+var camera=new THREE.PerspectiveCamera(FOV,1,0.1,140);
+
+/* Procedural studio environment for reflections */
+(function(){
+  var c=doc.createElement('canvas');c.width=1024;c.height=512;
+  var x=c.getContext('2d');
+  var g=x.createLinearGradient(0,0,0,512);
+  g.addColorStop(0,'#2a1a12');g.addColorStop(.5,'#1a110d');g.addColorStop(1,'#3b2314');
+  x.fillStyle=g;x.fillRect(0,0,1024,512);
+  x.fillStyle='rgba(255,236,210,.95)';x.fillRect(150,70,230,140);
+  x.fillStyle='rgba(255,246,232,.8)';x.fillRect(560,40,70,260);
+  x.fillStyle='rgba(160,200,176,.7)';x.fillRect(820,90,40,230);
+  x.fillStyle='rgba(224,138,71,.55)';x.fillRect(0,400,1024,50);
+  var t=new THREE.CanvasTexture(c);
+  t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;
+  var pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromEquirectangular(t).texture;
+  t.dispose();pm.dispose();
+})();
+
+/* Lights follow the look target */
+var key=new THREE.DirectionalLight(0xffe0bd,2.3);
+var rim=new THREE.DirectionalLight(0x9fcfb5,1.5);
+var hemi=new THREE.HemisphereLight(0xffe8d0,0x1b0f0a,0.45);
+var warm=new THREE.PointLight(0xe08a47,0.0,16,1.6);
+scene.add(key,key.target,rim,rim.target,hemi,warm);
+
+/* ---------- Geometry helpers ---------- */
+function beanGeometry(){
+  var g=new THREE.SphereGeometry(0.5,24,16);
+  var p=g.attributes.position;
+  for(var i=0;i<p.count;i++){
+    var x=p.getX(i)*0.72,y=p.getY(i),z=p.getZ(i)*0.55;
+    if(z>0){
+      var crease=Math.exp(-(x*x)/0.0045);
+      var along=Math.max(1-Math.pow(y/0.5,2),0);
+      z-=0.085*crease*along;
+    }
+    p.setXYZ(i,x,y,z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+var BEAN=beanGeometry();
+var beanMat=new THREE.MeshStandardMaterial({color:ROASTS.medium.bean,roughness:0.42,metalness:0.05});
+var beanTarget=new THREE.Color(ROASTS.medium.bean);
+var dummy=new THREE.Object3D();
+var tmpQ=new THREE.Quaternion(),tmpQ2=new THREE.Quaternion(),tmpV=new THREE.Vector3(),tmpV2=new THREE.Vector3();
+
+function shadeInstances(mesh,n){
+  var c=new THREE.Color();
+  for(var i=0;i<n;i++){var s=0.72+Math.random()*0.34;c.setRGB(s,s*(0.96+Math.random()*0.06),s*(0.92+Math.random()*0.08));mesh.setColorAt(i,c)}
+  mesh.instanceColor.needsUpdate=true;
+}
+function radialTexture(stops,size){
+  var c=doc.createElement('canvas');c.width=c.height=size||256;
+  var x=c.getContext('2d'),h=c.width/2;
+  var g=x.createRadialGradient(h,h,0,h,h,h);
+  stops.forEach(function(s){g.addColorStop(s[0],s[1])});
+  x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
+  var t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t;
+}
+
+/* ---------- Jar ---------- */
+var jarTilt=new THREE.Group(),jarSpin=new THREE.Group();
+jarTilt.add(jarSpin);scene.add(jarTilt);
+
+var glassPts=[[0,-2.2],[1.3,-2.2],[1.47,-2.12],[1.55,-1.92],[1.55,1.35],[1.42,1.68],[1.22,1.85],[1.2,2.2]].map(function(p){return new THREE.Vector2(p[0],p[1])});
+var glass=new THREE.Mesh(new THREE.LatheGeometry(glassPts,72),new THREE.MeshPhysicalMaterial({
+  color:0xdcefe4,metalness:0,roughness:0.05,transparent:true,opacity:0.2,side:THREE.DoubleSide,depthWrite:false,
+  envMapIntensity:1.7,clearcoat:1,clearcoatRoughness:0.05
+}));
+glass.renderOrder=3;
+jarSpin.add(glass);
+
+var collar=new THREE.Mesh(new THREE.TorusGeometry(1.22,0.055,14,64),new THREE.MeshStandardMaterial({color:0xc97a3d,metalness:1,roughness:0.3}));
+collar.rotation.x=Math.PI/2;collar.position.y=2.2;
+jarSpin.add(collar);
+
+var labelCanvas=doc.createElement('canvas');labelCanvas.width=1024;labelCanvas.height=640;
+var labelTex=new THREE.CanvasTexture(labelCanvas);labelTex.encoding=THREE.sRGBEncoding;labelTex.anisotropy=8;
+function drawLabel(){
+  var W=1024,H=640,x=labelCanvas.getContext('2d');
+  x.fillStyle='#efe6d8';x.fillRect(0,0,W,H);
+  x.strokeStyle='rgba(224,138,71,.4)';x.lineWidth=2;
+  for(var i=0;i<11;i++){x.beginPath();x.ellipse(790,430,50+i*36,34+i*27,-0.45,0,Math.PI*2);x.stroke()}
+  x.fillStyle='#140c09';x.fillRect(0,0,W,92);
+  x.fillStyle='#efe6d8';x.font='500 30px "DM Mono",monospace';x.textBaseline='middle';
+  x.fillText('SMALL-LOT  ·  WHOLE BEAN',60,48);
+  x.textAlign='right';x.fillText('250 G',W-60,48);x.textAlign='left';
+  x.fillStyle='#140c09';x.font='400 204px Gloock,Georgia,serif';x.textBaseline='alphabetic';
+  x.fillText('Aurelo',56,372);
+  x.fillStyle='#e08a47';x.fillRect(64,404,150,8);
+  x.fillStyle='#140c09';x.font='500 34px "DM Mono",monospace';
+  x.fillText('COFFEE ROASTERS',64,468);
+  x.font='400 30px "DM Mono",monospace';x.fillStyle='#5a4a3c';
+  x.fillText('Chikmagalur  ·  1,450 m  ·  Washed',64,560);
+  labelTex.needsUpdate=true;
+}
+drawLabel();
+if(doc.fonts&&doc.fonts.load){Promise.all([doc.fonts.load('204px Gloock'),doc.fonts.load('500 30px "DM Mono"')]).then(drawLabel).catch(function(){})}
+var label=new THREE.Mesh(
+  new THREE.CylinderGeometry(1.575,1.575,2.25,48,1,true,-1.0,2.0),
+  new THREE.MeshStandardMaterial({map:labelTex,roughness:0.78,metalness:0,side:THREE.FrontSide})
+);
+label.position.y=-0.25;
+jarSpin.add(label);
+
+/* Beans inside the jar */
+var JN=280;
+var jarBeans=new THREE.InstancedMesh(BEAN,beanMat,JN);
+(function(){
+  var items=[];
+  for(var i=0;i<JN;i++){
+    var r=Math.sqrt(Math.random())*1.3,a=Math.random()*Math.PI*2;
+    items.push({x:Math.cos(a)*r,z:Math.sin(a)*r,y:-2.0+Math.pow(Math.random(),1.15)*3.3});
+  }
+  items.sort(function(a,b){return a.y-b.y});
+  items.forEach(function(it,i){
+    dummy.position.set(it.x,it.y,it.z);
+    dummy.quaternion.setFromEuler(new THREE.Euler(Math.random()*6.28,Math.random()*6.28,Math.random()*6.28));
+    dummy.scale.setScalar(0.46*(0.86+Math.random()*0.26));
+    dummy.updateMatrix();jarBeans.setMatrixAt(i,dummy.matrix);
+  });
+  shadeInstances(jarBeans,JN);
+})();
+jarBeans.frustumCulled=false;
+jarSpin.add(jarBeans);
+
+/* Lid, positioned in world space so it can fly off */
+var lidG=new THREE.Group();
+var lidPts=[[0,2.2],[1.32,2.2],[1.4,2.28],[1.4,2.72],[1.32,2.8],[1.1,2.85],[0,2.85]].map(function(p){return new THREE.Vector2(p[0],p[1])});
+lidG.add(new THREE.Mesh(new THREE.LatheGeometry(lidPts,64),new THREE.MeshStandardMaterial({color:0xc97a3d,metalness:1,roughness:0.26})));
+scene.add(lidG);
+
+/* ---------- Pile floor and falling beans ---------- */
+var FLOOR_Y=-14,PILE_X=2.0;
+function heap(x,z){var dx=x-PILE_X;return 0.12+0.9*Math.exp(-(dx*dx+z*z)/5)}
+var shadowTex=radialTexture([[0,'rgba(0,0,0,.6)'],[.35,'rgba(0,0,0,.3)'],[.7,'rgba(224,138,71,.10)'],[1,'rgba(224,138,71,0)']]);
+function floorDisc(size){
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(size,size),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;return m;
+}
+var pileFloor=floorDisc(15);pileFloor.position.set(PILE_X,FLOOR_Y+0.02,0);scene.add(pileFloor);
+
+var N=340;
+var fall=new THREE.InstancedMesh(BEAN,beanMat,N);
+fall.instanceMatrix.setUsage(THREE.DynamicDrawUsage);fall.frustumCulled=false;
+var px=new Float32Array(N),py=new Float32Array(N),pz=new Float32Array(N);
+var vx=new Float32Array(N),vy=new Float32Array(N),vz=new Float32Array(N);
+var wx=new Float32Array(N),wy=new Float32Array(N),wz=new Float32Array(N);
+var sc=new Float32Array(N),dl=new Float32Array(N),st=new Uint8Array(N),rest=new Float32Array(N);
+var qs=[];
+for(var bi=0;bi<N;bi++){qs.push(new THREE.Quaternion());dl[bi]=(bi/N)*4.2+Math.random()*0.15;sc[bi]=0.46*(0.86+Math.random()*0.28)}
+shadeInstances(fall,N);
+function zeroBean(i){dummy.position.set(0,0,0);dummy.scale.setScalar(0);dummy.updateMatrix();fall.setMatrixAt(i,dummy.matrix)}
+for(var zi=0;zi<N;zi++)zeroBean(zi);
+scene.add(fall);
+
+var released=false,tRel=0,jarPos=new THREE.Vector3(),jarRz=0;
+function releaseBeans(time){released=true;tRel=time}
+function resetBeans(){
+  released=false;
+  for(var i=0;i<N;i++){st[i]=0;zeroBean(i)}
+  fall.instanceMatrix.needsUpdate=true;
+  jarBeans.count=JN;
+}
+function spawn(i){
+  var dx=-Math.sin(jarRz),dy=Math.cos(jarRz);
+  var lat=(Math.random()-0.5)*1.5;
+  px[i]=jarPos.x+dx*2.45+Math.cos(jarRz)*lat*0.5;
+  py[i]=jarPos.y+dy*2.45+Math.sin(jarRz)*lat*0.5;
+  pz[i]=(Math.random()-0.5)*1.5;
+  var sp=1.6+Math.random()*1.6;
+  vx[i]=dx*sp+(Math.random()-0.5)*0.9;vy[i]=dy*sp-0.3+(Math.random()-0.5)*0.6;vz[i]=(Math.random()-0.5)*1.1;
+  wx[i]=(Math.random()-0.5)*14;wy[i]=(Math.random()-0.5)*14;wz[i]=(Math.random()-0.5)*14;
+  qs[i].setFromEuler(new THREE.Euler(Math.random()*6.28,Math.random()*6.28,Math.random()*6.28));
+  rest[i]=Math.random()*0.1;st[i]=1;
+}
+function updateBeans(dt,time){
+  var elapsed=released?time-tRel:-1,i;
+  for(i=0;i<N;i++){
+    if(st[i]===0){
+      if(released&&elapsed>dl[i]) spawn(i); else continue;
+    }
+    if(st[i]===1){
+      vy[i]-=24*dt;
+      px[i]+=vx[i]*dt;py[i]+=vy[i]*dt;pz[i]+=vz[i]*dt;
+      var fy=FLOOR_Y+heap(px[i],pz[i])+rest[i];
+      if(py[i]<fy){
+        py[i]=fy;
+        if(Math.abs(vy[i])>1.3){vy[i]*=-0.32;vx[i]*=0.68;vz[i]*=0.68;wx[i]*=0.6;wy[i]*=0.6;wz[i]*=0.6}
+        else{vx[i]=vy[i]=vz[i]=0;wx[i]=wy[i]=wz[i]=0;st[i]=2}
+      }
+      var sp=Math.sqrt(wx[i]*wx[i]+wy[i]*wy[i]+wz[i]*wz[i]);
+      if(sp>0.001){tmpV.set(wx[i],wy[i],wz[i]).multiplyScalar(1/sp);tmpQ.setFromAxisAngle(tmpV,sp*dt);qs[i].premultiply(tmpQ)}
+    }
+    dummy.position.set(px[i],py[i],pz[i]);dummy.quaternion.copy(qs[i]);dummy.scale.setScalar(sc[i]);dummy.updateMatrix();
+    fall.setMatrixAt(i,dummy.matrix);
+  }
+  fall.instanceMatrix.needsUpdate=true;
+  var jf=released?Math.min(1,elapsed/4.8):0;
+  jarBeans.count=Math.max(24,Math.round(JN*(1-0.92*jf)));
+}
+
+/* ---------- Ambient floating beans for depth ---------- */
+var AN=64;
+var amb=new THREE.InstancedMesh(BEAN,beanMat,AN);amb.frustumCulled=false;
+amb.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+var ambD=[];
+for(var ai=0;ai<AN;ai++){
+  var side=Math.random()<0.5?-1:1;
+  ambD.push({x:side*(4.2+Math.random()*7),y:2-Math.random()*33,z:-7+Math.random()*9,s:0.5+Math.random()*0.7,
+    rx:Math.random()*6,ry:Math.random()*6,sp:0.2+Math.random()*0.5,ph:Math.random()*6.28});
+}
+shadeInstances(amb,AN);
+scene.add(amb);
+function updateAmbient(time){
+  var e=new THREE.Euler();
+  for(var i=0;i<AN;i++){
+    var d=ambD[i],t=reduced?0:time;
+    dummy.position.set(d.x,d.y+Math.sin(t*0.5*d.sp+d.ph)*0.35,d.z);
+    e.set(d.rx+t*d.sp,d.ry+t*d.sp*0.7,0);dummy.quaternion.setFromEuler(e);
+    dummy.scale.setScalar(d.s);dummy.updateMatrix();amb.setMatrixAt(i,dummy.matrix);
+  }
+  amb.instanceMatrix.needsUpdate=true;
+}
+
+/* ---------- Cup, spout, stream, steam ---------- */
+var CUP_Y=-25;
+var cupG=new THREE.Group();cupG.position.set(0,CUP_Y,0);scene.add(cupG);
+var cupSpin=new THREE.Group();cupG.add(cupSpin);
+var innerProfile=[[0.95,0.3],[1.35,0.7],[1.82,1.6],[1.92,2.52]];
+function innerR(y){
+  if(y<=innerProfile[0][1]) return innerProfile[0][0];
+  for(var i=1;i<innerProfile.length;i++){
+    if(y<=innerProfile[i][1]){var a=innerProfile[i-1],b=innerProfile[i],t=(y-a[1])/(b[1]-a[1]);return mix(a[0],b[0],t)}
+  }
+  return innerProfile[innerProfile.length-1][0];
+}
+var cupPts=[[0,0],[0.85,0],[0.98,0.04],[1.1,0.2],[1.45,0.75],[1.85,1.55],[2.05,2.45],[2.06,2.55],[1.98,2.6],[1.92,2.52],[1.82,1.6],[1.35,0.7],[0.95,0.3],[0,0.26]].map(function(p){return new THREE.Vector2(p[0],p[1])});
+var cupMat=new THREE.MeshPhysicalMaterial({color:0xdff1ea,roughness:0.05,metalness:0,transparent:true,opacity:0.24,clearcoat:1,clearcoatRoughness:0.05,envMapIntensity:1.7,side:THREE.DoubleSide,depthWrite:false});
+cupSpin.add(new THREE.Mesh(new THREE.LatheGeometry(cupPts,72),cupMat));
+var handle=new THREE.Mesh(new THREE.TorusGeometry(0.78,0.15,16,40,4.36),cupMat);
+handle.position.set(1.98,1.5,0);handle.rotation.z=-2.18;cupSpin.add(handle);
+var saucerPts=[[0,-0.18],[2.5,-0.18],[3.1,-0.1],[3.5,0.14],[3.55,0.2],[3.4,0.2],[2.9,0.05],[1,0],[0,0]].map(function(p){return new THREE.Vector2(p[0],p[1])});
+cupSpin.add(new THREE.Mesh(new THREE.LatheGeometry(saucerPts,72),cupMat));
+cupSpin.children.forEach(function(m){m.renderOrder=3});
+
+var cremaTex=radialTexture([[0,'#2e170b'],[.55,'#3a1e0f'],[.88,'#5d3418'],[1,'#8a5a2c']],256);
+var coffeeMat=new THREE.MeshStandardMaterial({color:0xdcb48e,map:cremaTex,roughness:0.12,metalness:0});
+var coffeeTarget=new THREE.Color(ROASTS.medium.coffee);
+var coffee=new THREE.Mesh(new THREE.CircleGeometry(1,56),coffeeMat);
+coffee.rotation.x=-Math.PI/2;cupG.add(coffee);
+var LVL0=0.32,LVL1=2.16;
+/* Liquid body, clipped at the current level so the glass shows coffee rising */
+var liquidPlane=new THREE.Plane(new THREE.Vector3(0,-1,0),CUP_Y+LVL0);
+var liquidMat=new THREE.MeshStandardMaterial({color:0x3a2010,roughness:0.2,metalness:0,side:THREE.DoubleSide,clippingPlanes:[liquidPlane]});
+var liquidTarget=new THREE.Color(0x3a2010);
+var liquidPts=[[0,0.3],[0.92,0.3],[1.32,0.7],[1.79,1.6],[1.89,2.3]].map(function(p){return new THREE.Vector2(p[0],p[1])});
+cupG.add(new THREE.Mesh(new THREE.LatheGeometry(liquidPts,64),liquidMat));
+var cupFloor=floorDisc(17);cupFloor.position.set(0,CUP_Y-0.2,0);scene.add(cupFloor);
+
+/* Glass kettle with spout, lid and handle that tilts over the cup and pours */
+var KS=0.75,KTIP={x:-2.05,y:1.0};
+var pitcher=new THREE.Group();cupG.add(pitcher);pitcher.scale.setScalar(KS);
+function v2(a){return a.map(function(p){return new THREE.Vector2(p[0],p[1])})}
+var kBody=new THREE.Mesh(new THREE.LatheGeometry(v2([[0,-1.5],[0.8,-1.5],[1.1,-1.35],[1.25,-0.8],[1.25,0.3],[1.05,1.0],[0.7,1.45],[0.5,1.7]]),64),cupMat);
+kBody.renderOrder=3;pitcher.add(kBody);
+var copperMat=new THREE.MeshStandardMaterial({color:0xc97a3d,metalness:1,roughness:0.28});
+var kLid=new THREE.Mesh(new THREE.LatheGeometry(v2([[0,1.7],[0.58,1.7],[0.6,1.78],[0.45,1.86],[0,1.9]]),48),copperMat);
+pitcher.add(kLid);
+var kKnob=new THREE.Mesh(new THREE.SphereGeometry(0.14,16,12),copperMat);kKnob.position.y=2.0;pitcher.add(kKnob);
+var kSpoutCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-1.15,-0.6,0),new THREE.Vector3(-1.6,-0.2,0),new THREE.Vector3(-1.95,0.5,0),new THREE.Vector3(KTIP.x,KTIP.y,0)]);
+var kSpout=new THREE.Mesh(new THREE.TubeGeometry(kSpoutCurve,32,0.2,12,false),cupMat);kSpout.renderOrder=3;pitcher.add(kSpout);
+var kHandle=new THREE.Mesh(new THREE.TorusGeometry(0.85,0.08,12,36,Math.PI*1.1),copperMat);
+kHandle.position.set(1.0,0.2,0);kHandle.rotation.z=-Math.PI*0.55;pitcher.add(kHandle);
+var pitchPlane=new THREE.Plane(new THREE.Vector3(0,-1,0),CUP_Y+4);
+var pitchMat=new THREE.MeshStandardMaterial({color:0x3a2010,roughness:0.2,metalness:0,side:THREE.DoubleSide,clippingPlanes:[pitchPlane]});
+pitcher.add(new THREE.Mesh(new THREE.LatheGeometry(v2([[0,-1.42],[0.78,-1.42],[1.05,-1.28],[1.19,-0.8],[1.19,0.3],[1.0,0.95],[0.66,1.38]]),64),pitchMat));
+pitcher.add(new THREE.Mesh(new THREE.TubeGeometry(kSpoutCurve,32,0.14,10,false),pitchMat));
+var SPOUT_TIP={x:0.3,y:4.0};
+/* Arcing coffee stream: a tube whose vertices are rewritten each frame along a falling parabola */
+var LAND_DX=-0.7,SEG=30,RAD=10;
+var tubePos=new Float32Array((SEG+1)*RAD*3);
+var tubeGeo=new THREE.BufferGeometry();
+tubeGeo.setAttribute('position',new THREE.BufferAttribute(tubePos,3).setUsage(THREE.DynamicDrawUsage));
+(function(){
+  var idx=[];
+  for(var i=0;i<SEG;i++)for(var j=0;j<RAD;j++){
+    var a=i*RAD+j,b=i*RAD+(j+1)%RAD,c=(i+1)*RAD+j,d=(i+1)*RAD+(j+1)%RAD;
+    idx.push(a,b,c,b,d,c);
+  }
+  tubeGeo.setIndex(idx);
+})();
+var stream=new THREE.Mesh(tubeGeo,new THREE.MeshStandardMaterial({color:0x4a2512,roughness:0.08,metalness:0,envMapIntensity:1.6,transparent:true,opacity:0.96,side:THREE.DoubleSide}));
+stream.frustumCulled=false;cupG.add(stream);
+function updateStream(tipx,tipy,level,sA,sB,thick,t){
+  var h=Math.max(tipy-level,0.2),i,j;
+  for(i=0;i<=SEG;i++){
+    var s=sA+(sB-sA)*(i/SEG);
+    var cx=tipx+LAND_DX*s,cy=tipy-h*s*s;
+    var tx=LAND_DX,ty=-2*h*s,len=Math.sqrt(tx*tx+ty*ty)||1;
+    var nx=-ty/len,ny=tx/len;
+    var r=thick*(1-0.4*s)*(1+(reduced?0:0.1*Math.sin(t*16+s*22)));
+    for(j=0;j<RAD;j++){
+      var a=j/RAD*Math.PI*2,o=(i*RAD+j)*3;
+      tubePos[o]=cx+nx*Math.cos(a)*r;
+      tubePos[o+1]=cy+ny*Math.cos(a)*r;
+      tubePos[o+2]=Math.sin(a)*r;
+    }
+  }
+  tubeGeo.attributes.position.needsUpdate=true;
+  tubeGeo.computeVertexNormals();
+}
+/* Splash droplets bouncing off the surface where the stream lands */
+var DN=44;
+var dropMat=new THREE.MeshStandardMaterial({color:0x5a2f16,roughness:0.1,envMapIntensity:1.4});
+var drops=new THREE.InstancedMesh(new THREE.SphereGeometry(0.05,8,6),dropMat,DN);
+drops.frustumCulled=false;drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+var dpx=new Float32Array(DN),dpy=new Float32Array(DN),dpz=new Float32Array(DN);
+var dvx=new Float32Array(DN),dvy=new Float32Array(DN),dvz=new Float32Array(DN),dlife=new Float32Array(DN);
+cupG.add(drops);
+function updateDrops(dt,on,landx,level){
+  for(var i=0;i<DN;i++){
+    if(on&&dlife[i]<=0&&Math.random()<dt*14){
+      dpx[i]=landx+(Math.random()-0.5)*0.18;dpy[i]=level+0.02;dpz[i]=(Math.random()-0.5)*0.18;
+      dvx[i]=(Math.random()-0.5)*1.7;dvy[i]=1.3+Math.random()*1.7;dvz[i]=(Math.random()-0.5)*1.7;
+      dlife[i]=0.3+Math.random()*0.3;
+    }
+    if(dlife[i]>0){
+      dvy[i]-=9*dt;dpx[i]+=dvx[i]*dt;dpy[i]+=dvy[i]*dt;dpz[i]+=dvz[i]*dt;dlife[i]-=dt;
+      if(dpy[i]<level){dlife[i]=0}
+    }
+    var sc2=dlife[i]>0?(0.7+Math.random()*0.5):0;
+    dummy.position.set(dpx[i],dpy[i],dpz[i]);dummy.quaternion.identity();dummy.scale.setScalar(sc2);dummy.updateMatrix();
+    drops.setMatrixAt(i,dummy.matrix);
+  }
+  drops.instanceMatrix.needsUpdate=true;
+}
+var ripples=[];
+for(var ri=0;ri<3;ri++){
+  var rg=new THREE.RingGeometry(0.9,1,48);rg.rotateX(-Math.PI/2);
+  var rm=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({color:0xe9c9a0,transparent:true,opacity:0,depthWrite:false}));
+  cupG.add(rm);ripples.push(rm);
+}
+
+/* Steam as soft points driven in the vertex shader */
+var SN=150;
+var steamGeo=new THREE.BufferGeometry();
+var seeds=new Float32Array(SN),zeros=new Float32Array(SN*3);
+for(var si=0;si<SN;si++)seeds[si]=Math.random();
+steamGeo.setAttribute('position',new THREE.BufferAttribute(zeros,3));
+steamGeo.setAttribute('aSeed',new THREE.BufferAttribute(seeds,1));
+var steamMat=new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  uniforms:{uTime:{value:0},uAmt:{value:0},uBaseY:{value:LVL0},uScale:{value:600}},
+  vertexShader:[
+    'attribute float aSeed;uniform float uTime;uniform float uAmt;uniform float uBaseY;uniform float uScale;varying float vA;',
+    'void main(){',
+    ' float life=fract(uTime*0.11*(0.7+aSeed*0.6)+aSeed*7.0);',
+    ' float r=sqrt(fract(aSeed*13.7))*0.95;float ang=aSeed*62.83;',
+    ' vec3 p=vec3(cos(ang)*r,uBaseY+life*5.4,sin(ang)*r);',
+    ' p.x+=sin(life*5.0+aSeed*20.0)*0.55*life+life*0.45;',
+    ' p.z+=cos(life*4.0+aSeed*17.0)*0.45*life;',
+    ' vA=smoothstep(0.0,0.15,life)*(1.0-smoothstep(0.5,1.0,life))*uAmt;',
+    ' vec4 mv=modelViewMatrix*vec4(p,1.0);',
+    ' float size=1.1+life*2.6+aSeed*0.5;',
+    ' gl_PointSize=size*uScale/-mv.z;',
+    ' gl_Position=projectionMatrix*mv;',
+    '}'
+  ].join('\n'),
+  fragmentShader:[
+    'varying float vA;',
+    'void main(){vec2 c=gl_PointCoord-0.5;float d=length(c);float a=smoothstep(0.5,0.0,d);',
+    ' gl_FragColor=vec4(0.93,0.89,0.83,a*a*vA*0.26);}'
+  ].join('\n')
+});
+var steam=new THREE.Points(steamGeo,steamMat);steam.frustumCulled=false;steam.renderOrder=5;cupG.add(steam);
+
+/* ---------- Camera stages ---------- */
+function V(x,y,z){return new THREE.Vector3(x,y,z)}
+var stages=[
+  {c:V(0,0.6,10.8),l:V(0,0.2,0),s:1},
+  {c:V(0.8,-10.6,11.6),l:V(0.8,-11.3,0),s:-1},
+  {c:V(0,-19.9,10.6),l:V(0,-22.1,0),s:1},
+  {c:V(-0.2,-20.3,9.4),l:V(0,-22.3,0),s:1},
+  {c:V(5.2,-22.2,12.8),l:V(0,-23.6,0),s:-1}
+];
+var JAR_A=V(0,0,0),JAR_B=V(-1.2,-9.2,0);
+var camPos=stages[0].c.clone(),camLook=stages[0].l.clone(),shiftNow=1;
+var W=1,H=1,narrow=false;
+function resize(){
+  W=window.innerWidth;H=window.innerHeight;narrow=W<760;
+  renderer.setSize(W,H,false);
+  camera.aspect=W/H;camera.updateProjectionMatrix();
+  steamMat.uniforms.uScale.value=H*renderer.getPixelRatio()/(2*Math.tan(FOV*Math.PI/360));
+  measure();
+}
+window.addEventListener('resize',resize);
+resize();
+if(doc.fonts&&doc.fonts.ready){doc.fonts.ready.then(measure)}
+window.addEventListener('load',measure);
+
+var pointer={x:0,y:0,sx:0,sy:0};
+window.addEventListener('pointermove',function(e){pointer.x=e.clientX/W*2-1;pointer.y=e.clientY/H*2-1},{passive:true});
+
+roastListeners.push(function(r){beanTarget.setHex(r.bean);coffeeTarget.setHex(r.coffee);liquidTarget.copy(coffeeTarget).multiplyScalar(0.3)});
+setRoast(roastKey);
+
+/* ---------- Frame loop ---------- */
+var last=performance.now(),time=0,sy=window.pageYOffset+H/2,pourAmt=0;
+var tA=new THREE.Vector3(),tB=new THREE.Vector3();
+function frame(now){
+  requestAnimationFrame(frame);
+  if(doc.hidden){last=now;return}
+  var dt=Math.min((now-last)/1000,0.05);last=now;time+=dt;
+
+  var target=window.pageYOffset+H/2;
+  sy+=(target-sy)*(reduced?1:1-Math.exp(-dt*8));
+  var cy=sy;
+
+  /* stage interpolation */
+  var k=0;
+  while(k<A.length-2&&cy>A[k+1])k++;
+  var t=sstep(0,1,(cy-A[k])/(A[k+1]-A[k]));
+  if(cy<A[0])t=0;
+  var s0=stages[k],s1=stages[k+1];
+  tA.copy(s0.c).lerp(s1.c,t);tB.copy(s0.l).lerp(s1.l,t);
+  var shiftT=mix(s0.s,s1.s,t);
+  var zoom=narrow?1.28:1;
+  tA.sub(tB).multiplyScalar(zoom).add(tB);
+
+  var kc=reduced?1:1-Math.exp(-dt*5);
+  camPos.lerp(tA,kc);camLook.lerp(tB,kc);shiftNow+=(shiftT-shiftNow)*kc;
+  pointer.sx+=(pointer.x-pointer.sx)*0.05;pointer.sy+=(pointer.y-pointer.sy)*0.05;
+  var par=reduced?0:1;
+  camera.position.set(camPos.x+pointer.sx*0.55*par,camPos.y-pointer.sy*0.3*par,camPos.z);
+  camera.lookAt(camLook);
+  if(narrow)camera.setViewOffset(W,H,0,H*0.2,W,H);
+  else camera.setViewOffset(W,H,-W*0.19*shiftNow,0,W,H);
+
+  /* lights ride with the look target */
+  key.position.set(camLook.x+4,camLook.y+5,camLook.z+7);key.target.position.copy(camLook);
+  rim.position.set(camLook.x-5,camLook.y+2.5,camLook.z-6);rim.target.position.copy(camLook);
+  warm.position.set(camLook.x,camLook.y+1.5,camLook.z+3);
+
+  /* jar */
+  var u0=clamp((cy-A[0])/(A[1]-A[0]),0,1);
+  var jm=sstep(0,0.75,u0);
+  jarPos.copy(JAR_A).lerp(JAR_B,jm);
+  var tilt=sstep(0.2,0.7,u0);
+  jarRz=-1.9*tilt;
+  jarTilt.position.copy(jarPos);jarTilt.rotation.z=jarRz;
+  jarSpin.rotation.y=(reduced?0.35:(time*0.25+cy*0.0016))*(1-sstep(0.1,0.5,u0));
+  var lidT=sstep(0,0.35,u0),lidX=sstep(0.25,0.6,u0);
+  lidG.position.set(jarPos.x-lidX*3.4,jarPos.y+lidT*1.5,jarPos.z);
+  lidG.rotation.z=lidT*0.5-lidX*0.4;
+  lidG.scale.setScalar(Math.max(0.0001,1-sstep(0.55,0.75,u0)));
+  lidG.visible=lidG.scale.x>0.001;
+  jarTilt.visible=true;
+
+  /* bean release */
+  if(!released&&u0>0.66)releaseBeans(time);
+  else if(released&&u0<0.3)resetBeans();
+  updateBeans(dt,time);
+  updateAmbient(time);
+  beanMat.color.lerp(beanTarget,1-Math.exp(-dt*4));
+  coffeeMat.color.lerp(coffeeTarget,1-Math.exp(-dt*4));
+
+  /* cup and pour */
+  pourAmt=sstep(A[2],A[3],cy);
+  var level=mix(LVL0,LVL1,pourAmt);
+  var rr=innerR(level)-0.03;
+  coffee.position.y=level;coffee.scale.set(rr,rr,1);
+  liquidPlane.constant=CUP_Y+level;
+  liquidMat.color.lerp(liquidTarget,1-Math.exp(-dt*4));
+  cupSpin.rotation.y=reduced?-0.5:-0.5+time*0.12+(cy-A[2])*0.0006;
+  var enter=sstep(A[1]+(A[2]-A[1])*0.5,A[2],cy);
+  var exitF=sstep(0.96,1,pourAmt);
+  var present=enter*(1-exitF);
+  var th=mix(0.3,0.55+0.35*pourAmt,present);
+  var offx=(1-enter)*7+exitF*7;
+  var sxp=SPOUT_TIP.x+offx,syp=SPOUT_TIP.y;
+  var cs=Math.cos(th),sn=Math.sin(th);
+  var lx=KS*(KTIP.x*cs-KTIP.y*sn),ly=KS*(KTIP.x*sn+KTIP.y*cs);
+  pitcher.position.set(sxp-lx,syp-ly,0);pitcher.rotation.z=th;
+  pitchPlane.constant=CUP_Y+(syp-ly)+0.35-0.9*pourAmt;
+  pitchMat.color.lerp(liquidTarget,1-Math.exp(-dt*4));
+  var pouring=pourAmt>0.004&&pourAmt<0.96&&enter>0.98;
+  stream.visible=pouring;
+  var landX=SPOUT_TIP.x+LAND_DX;
+  if(pouring){
+    var headS=clamp((pourAmt-0.004)/0.02,0,1),tailS=sstep(0.93,0.96,pourAmt);
+    var thick=0.07*(0.75+0.25*sstep(0,0.12,pourAmt));
+    updateStream(SPOUT_TIP.x,SPOUT_TIP.y,level,Math.min(tailS,headS-0.001),headS,thick,time);
+  }
+  updateDrops(dt,pouring,landX,level);
+  for(var ri2=0;ri2<3;ri2++){
+    var rp=((time*0.9+ri2/3)%1),rmesh=ripples[ri2];
+    rmesh.visible=pouring;
+    if(pouring){
+      var rs=Math.min(0.12+rp*1.3,rr*0.85-Math.abs(landX));
+      rmesh.position.set(landX,level+0.012,0);
+      rmesh.scale.set(rs,1,rs);rmesh.material.opacity=0.5*(1-rp);
+    }
+  }
+  steamMat.uniforms.uTime.value=reduced?time*0.35:time;
+  steamMat.uniforms.uAmt.value=sstep(0.02,0.35,pourAmt);
+  steamMat.uniforms.uBaseY.value=level;
+  warm.intensity=2.2*sstep(0.0,0.4,pourAmt)*(k>=2?1:0);
+
+  updatePourUI(pourAmt);
+  updateActive(cy);
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(function(n){last=n;frame(n)});
+})();
+</script>
+
+</body></html>
